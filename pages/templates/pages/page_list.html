@@ -1,0 +1,176 @@
+{% extends 'core/base.html' %}
+{% load static user_extras %}
+{% block title %}Páginas{% endblock %}
+{% block content %}
+{% include 'pages/includes/pages_menu.html' %}
+<div class="container mt-4 mb-5">
+  {% if 'created' in request.GET %}
+    <div class="alert alert-success">Página publicada correctamente.</div>
+  {% endif %}
+  {% if 'deleted' in request.GET %}
+    <div class="alert alert-warning">Página eliminada correctamente.</div>
+  {% endif %}
+  {% if 'denied' in request.GET %}
+    <div class="alert alert-danger">No tienes permiso para editar o eliminar esa publicación.</div>
+  {% endif %}
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="mb-0">
+        {% if only_mine %}
+          Mis Páginas
+        {% elif filter_author %}
+          Publicaciones de {{ filter_author.username }}
+        {% else %}
+          Páginas
+        {% endif %}
+      </h2>
+    </div>
+    {% if request.user.is_authenticated %}
+      <a href="{% url 'pages:create' %}" class="btn btn-primary">Crear página</a>
+    {% else %}
+      <a href="{% url 'login' %}" class="btn btn-outline-primary">Inicia sesión para publicar</a>
+    {% endif %}
+  </div>
+
+  <!-- Buscador y ordenamiento -->
+  <form method="get" class="mb-4">
+    <div class="row">
+      <div class="col-md-8 mb-2 mb-md-0">
+        <div class="input-group">
+          <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Buscar por título, contenido, autor o contacto...">
+          {% if only_mine %}
+            <input type="hidden" name="mine" value="1">
+          {% endif %}
+          {% if filter_author %}
+            <input type="hidden" name="author" value="{{ filter_author.id }}">
+          {% endif %}
+          <div class="input-group-append">
+            <button type="submit" class="btn btn-primary">Buscar</button>
+            {% if search_query or only_mine or filter_author or current_sort != 'default' %}
+              <a href="{% url 'pages:pages' %}" class="btn btn-outline-secondary">Limpiar</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <select name="sort" class="form-control" onchange="this.form.submit()">
+          <option value="default" {% if current_sort == 'default' %}selected{% endif %}>Orden: Destacadas</option>
+          <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>Más recientes primero</option>
+          <option value="oldest" {% if current_sort == 'oldest' %}selected{% endif %}>Más antiguas primero</option>
+        </select>
+      </div>
+    </div>
+  </form>
+
+  {% for page in page_list %}
+  <div class="page-item-row">
+    <div class="row align-items-start">
+      {% if page.image %}
+      <div class="col-md-3 mb-3 mb-md-0">
+        <a href="{{ page.get_absolute_url }}">
+          <img src="{{ page.image.url }}" alt="{{ page.title }}" class="page-list-thumb">
+        </a>
+      </div>
+      {% endif %}
+      <div class="{% if page.image %}col-md-9{% else %}col-12{% endif %}">
+        <!-- Autor con foto de perfil visible -->
+        <div class="d-flex flex-wrap align-items-center mb-2">
+          {% user_avatar_url page.author as author_img %}
+          {% if page.author %}
+            <a href="{% url 'public_profile' page.author.username %}" class="d-inline-flex align-items-center text-decoration-none mr-2" title="Ver perfil de {{ page.author.username }}">
+              <img src="{{ author_img }}" alt="{{ page.author.username }}" class="author-avatar-list" onerror="this.onerror=null;this.src='{% static 'core/img/placeholder.png' %}';">
+              <strong class="text-dark">{{ page.author.username }}</strong>
+            </a>
+            {% if page.author.is_staff or page.author.is_superuser %}
+              <span class="badge badge-red-soft mr-2">Admin</span>
+            {% endif %}
+          {% else %}
+            <img src="{% static 'core/img/placeholder.png' %}" alt="Administrador" class="author-avatar-list">
+            <strong class="text-dark mr-2">Administrador</strong>
+          {% endif %}
+          <span class="text-muted small">&middot; {{ page.created|date:"d/m/Y H:i" }}</span>
+          {% if page.image %}
+            <span class="badge badge-red-soft ml-2">Foto</span>
+          {% endif %}
+          {% if page.video %}
+            <span class="badge badge-red ml-1">Video</span>
+          {% endif %}
+        </div>
+
+        <h4 class="mb-2">
+          <a href="{{ page.get_absolute_url }}" class="text-dark">{{ page.title }}</a>
+        </h4>
+
+        <p class="mb-2 text-secondary">{{ page.content|truncatewords:32 }}</p>
+
+        <!-- Contacto directo visible si el autor lo agregó -->
+        {% if page.contact_info %}
+        <div class="mb-2">
+          <span class="contact-inline-chip">
+            <i class="fa fa-address-book-o text-danger mr-1"></i>
+            <span class="text-muted mr-1">Contacto:</span>
+            {% if page.contact_info.type == 'email' %}
+              <a href="{{ page.contact_info.url }}">{{ page.contact_info.label }}</a>
+            {% elif page.contact_info.type == 'url' %}
+              <a href="{{ page.contact_info.url }}" target="_blank" rel="noopener noreferrer">{{ page.contact_info.label }}</a>
+            {% elif page.contact_info.type == 'phone' %}
+              <a href="{{ page.contact_info.tel_url }}" class="mr-2">{{ page.contact_info.label }}</a>
+              <a href="{{ page.contact_info.wa_url }}" target="_blank" rel="noopener noreferrer" class="text-success font-weight-bold">
+                <i class="fa fa-whatsapp"></i> WhatsApp
+              </a>
+            {% else %}
+              <span>{{ page.contact_info.label }}</span>
+            {% endif %}
+          </span>
+        </div>
+        {% endif %}
+
+        <div class="small">
+          <a href="{{ page.get_absolute_url }}" class="font-weight-bold">Leer más</a>
+          {% if page.link %}
+            | <a href="{{ page.link }}" target="_blank" rel="noopener noreferrer">Visitar enlace</a>
+          {% endif %}
+          {% if request.user.is_authenticated %}
+            {% if request.user == page.author or request.user.is_staff or request.user.is_superuser %}
+              | <a href="{% url 'pages:update' page.id %}">Editar</a>
+              | <a href="{% url 'pages:delete' page.id %}" class="text-danger">Borrar</a>
+            {% endif %}
+          {% endif %}
+        </div>
+
+        <!-- Calificar, comentar, guardar y compartir -->
+        {% include 'pages/includes/post_actions.html' with page=page %}
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="py-5 text-center text-muted">
+    <p class="mb-2">No se encontraron páginas con esos criterios.</p>
+    {% if request.user.is_authenticated %}
+      <a href="{% url 'pages:create' %}" class="btn btn-primary btn-sm">Crear una publicación</a>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if is_paginated %}
+  <nav aria-label="Paginación de páginas" class="mt-4">
+    <ul class="pagination justify-content-center">
+      {% if page_obj.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if only_mine %}&mine=1{% endif %}{% if filter_author %}&author={{ filter_author.id }}{% endif %}{% if current_sort != 'default' %}&sort={{ current_sort }}{% endif %}">&laquo; Anterior</a>
+        </li>
+      {% endif %}
+      <li class="page-item disabled">
+        <span class="page-link">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+      </li>
+      {% if page_obj.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if only_mine %}&mine=1{% endif %}{% if filter_author %}&author={{ filter_author.id }}{% endif %}{% if current_sort != 'default' %}&sort={{ current_sort }}{% endif %}">Siguiente &raquo;</a>
+        </li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

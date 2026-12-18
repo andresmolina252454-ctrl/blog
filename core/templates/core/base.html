@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>{% block title %}Inicio{% endblock %} | Web Playground</title>
+    <meta name="description" content="{% block meta_description %}Blog y comunidad editorial con artículos, guías, perfiles públicos y mensajería directa.{% endblock %}">
+    {% block meta_tags %}{% endblock %}
+    {% load static user_extras %}
+
+    <!-- Evita el destello blanco al recargar en modo oscuro -->
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('wp_theme') === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Tipografía editorial -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Estilos -->
+    <link href="{% static 'core/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'core/vendor/font-awesome/css/font-awesome.min.css' %}" rel="stylesheet">
+    <link href="{% static 'core/css/main.css' %}" rel="stylesheet">
+    <link href="{% static 'core/css/social.css' %}" rel="stylesheet">
+    <link href="{% static 'core/css/editorial.css' %}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+  </head>
+  <body class="editorial-body">
+    <div id="reading-progress" aria-hidden="true"></div>
+
+    <!-- Navegación principal -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-red sticky-top editorial-navbar">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center" href="{% url 'home' %}">
+          <span class="brand-mark mr-2"><i class="fa fa-newspaper-o"></i></span>
+          <span>Web Playground</span>
+        </a>
+
+        <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Abrir menú">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="mainNav">
+          <ul class="navbar-nav mr-auto">
+            <li class="nav-item {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+              <a class="nav-link" href="{% url 'home' %}">Inicio</a>
+            </li>
+            <li class="nav-item {% if request.resolver_match.app_name == 'pages' or request.resolver_match.namespace == 'pages' %}active{% endif %}">
+              <a class="nav-link" href="{% url 'pages:pages' %}">Artículos</a>
+            </li>
+            {% if request.user.is_authenticated %}
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'pages:create' %}">
+                  <i class="fa fa-pencil-square-o mr-1"></i>Escribir
+                </a>
+              </li>
+              {% if request.user.is_staff or request.user.is_superuser %}
+                <li class="nav-item {% if request.resolver_match.url_name == 'admin_users' %}active{% endif %}">
+                  <a class="nav-link" href="{% url 'admin_users' %}">
+                    <i class="fa fa-shield mr-1"></i>Usuarios
+                  </a>
+                </li>
+              {% endif %}
+            {% endif %}
+          </ul>
+
+          <ul class="navbar-nav align-items-lg-center">
+            <li class="nav-item mr-lg-2">
+              <button type="button" id="themeToggle" class="btn btn-link nav-link theme-toggle-btn" title="Cambiar entre modo claro y oscuro" aria-label="Cambiar tema">
+                <i class="fa fa-moon-o"></i>
+              </button>
+            </li>
+
+            {% if not request.user.is_authenticated %}
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'login' %}">Acceder</a>
+              </li>
+              <li class="nav-item ml-lg-2 mt-2 mt-lg-0">
+                <a class="btn btn-light btn-sm font-weight-bold text-danger px-3" href="{% url 'signup' %}">Crear cuenta</a>
+              </li>
+            {% else %}
+              {% unread_messages request.user as unread_count %}
+              <li class="nav-item {% if request.resolver_match.namespace == 'chat' %}active{% endif %}">
+                <a class="nav-link position-relative" href="{% url 'chat:inbox' %}">
+                  <i class="fa fa-paper-plane-o mr-1"></i>Mensajes
+                  {% if unread_count > 0 %}
+                    <span class="badge badge-light text-danger ml-1 nav-unread-badge">{{ unread_count }}</span>
+                  {% endif %}
+                </a>
+              </li>
+
+              <li class="nav-item dropdown ml-lg-1">
+                <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userMenuDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                  {% user_avatar_url request.user as nav_user_avatar %}
+                  <img src="{{ nav_user_avatar }}" alt="{{ request.user.username }}" class="nav-avatar" onerror="this.onerror=null;this.src='{% static 'core/img/placeholder.png' %}';">
+                  <span>{{ request.user.username }}</span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right editorial-dropdown" aria-labelledby="userMenuDropdown">
+                  <a class="dropdown-item" href="{% url 'public_profile' request.user.username %}">
+                    <i class="fa fa-user-o mr-2"></i>Mi perfil público
+                  </a>
+                  <a class="dropdown-item" href="{% url 'public_profile' request.user.username %}?tab=saved">
+                    <i class="fa fa-bookmark-o mr-2"></i>Guardados
+                  </a>
+                  <a class="dropdown-item" href="{% url 'profile' %}">
+                    <i class="fa fa-cog mr-2"></i>Configurar cuenta
+                  </a>
+                  {% if request.user.is_staff or request.user.is_superuser %}
+                    <div class="dropdown-divider"></div>
+                    <a class="dropdown-item" href="{% url 'admin_users' %}">
+                      <i class="fa fa-users mr-2"></i>Panel de usuarios
+                    </a>
+                    <a class="dropdown-item" href="/admin/" target="_blank" rel="noopener noreferrer">
+                      <i class="fa fa-database mr-2"></i>Admin Django
+                    </a>
+                  {% endif %}
+                  <div class="dropdown-divider"></div>
+                  <form action="{% url 'logout' %}" method="post" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="dropdown-item text-danger" style="cursor:pointer;">
+                      <i class="fa fa-sign-out mr-2"></i>Cerrar sesión
+                    </button>
+                  </form>
+                </div>
+              </li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Mensajes globales de Django -->
+    {% if messages %}
+      <div class="container mt-3">
+        {% for message in messages %}
+          <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
+            {{ message }}
+            <button type="button" class="close" data-dismiss="alert" aria-label="Cerrar">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <!-- Contenido principal -->
+    <main class="editorial-main">
+      {% block content %}{% endblock %}
+    </main>
+
+    <!-- Pie de página editorial -->
+    <footer class="footer-clean mt-5 py-4">
+      <div class="container">
+        <div class="row align-items-center">
+          <div class="col-md-6 text-center text-md-left mb-3 mb-md-0">
+            <div class="font-weight-bold text-dark footer-brand">Web Playground</div>
+            <p class="small text-muted mb-0">
+              Publicaciones multimedia, lectura limpia y conversaciones directas entre autores y lectores.
+            </p>
+          </div>
+          <div class="col-md-6 text-center text-md-right small">
+            <a href="{% url 'home' %}" class="mr-3">Inicio</a>
+            <a href="{% url 'pages:pages' %}" class="mr-3">Artículos</a>
+            {% if request.user.is_authenticated %}
+              <a href="{% url 'chat:inbox' %}" class="mr-3">Mensajes</a>
+              <a href="{% url 'profile' %}">Mi cuenta</a>
+            {% else %}
+              <a href="{% url 'login' %}" class="mr-3">Acceder</a>
+              <a href="{% url 'signup' %}">Registro</a>
+            {% endif %}
+            <div class="text-muted mt-2">&copy; {% now "Y" %} Web Playground</div>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Modal para enviar publicaciones por mensaje directo (usado por social.js) -->
+    {% if request.user.is_authenticated %}
+      <div class="modal fade" id="shareModal" tabindex="-1" role="dialog" aria-labelledby="shareModalHeading" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+          <div class="modal-content editorial-modal">
+            <div class="modal-header">
+              <div>
+                <h5 class="modal-title mb-0" id="shareModalHeading">Enviar por mensaje</h5>
+                <small class="text-muted" id="shareModalTitle"></small>
+              </div>
+              <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                <span aria-hidden="true">&times;</span>
+              </button>
+            </div>
+            <div class="modal-body">
+              {% csrf_token %}
+              <input type="text" id="shareSearch" class="form-control mb-3" placeholder="Buscar usuario por nombre..." autocomplete="off">
+              <div id="shareResults"
+                   class="share-results"
+                   data-targets-url="{% url 'chat:share_targets' %}"
+                   data-send-url="{% url 'chat:inbox' %}">
+              </div>
+              <div id="shareStatus" class="small mt-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    <button type="button" id="backToTop" class="back-to-top" title="Volver arriba" aria-label="Volver arriba">
+      <i class="fa fa-chevron-up"></i>
+    </button>
+
+    <!-- Scripts -->
+    <script src="{% static 'core/vendor/jquery/jquery.min.js' %}"></script>
+    <script src="{% static 'core/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static 'core/js/main.js' %}"></script>
+    <script src="{% static 'core/js/social.js' %}"></script>
+    <script src="{% static 'core/js/editorial.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+  </body>
+</html>
